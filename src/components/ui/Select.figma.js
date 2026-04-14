@@ -8,10 +8,12 @@ const value = instance.getString('Value')
 const state = instance.getEnum('state', {
   closed: 'closed',
   open: 'open',
+  hover: 'hover',
+  disabled: 'disabled',
 })
 
 export default {
-  example: figma.tsx`<Select value="${state === 'open' ? 'all' : 'all'}" state="${state}" options={[{ value: "all", label: "${value}" }, { value: "normal", label: "정상" }, { value: "warning", label: "주의" }, { value: "error", label: "장애" }]} />`,
+  example: figma.tsx`<Select value="all" state="${state}" options={[{ value: "all", label: "${value}" }, { value: "normal", label: "정상" }, { value: "warning", label: "주의" }, { value: "error", label: "장애" }]} />`,
   imports: ['import { Select } from "./Select"'],
   id: 'select',
 }

@@ -2,7 +2,7 @@ import type { InputHTMLAttributes } from 'react'
 
 import { cx } from '../../lib/cx'
 
-export type InputState = 'default' | 'disabled' | 'error'
+export type InputState = 'default' | 'disabled' | 'error' | 'hover' | 'focus'
 
 type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
   state?: InputState

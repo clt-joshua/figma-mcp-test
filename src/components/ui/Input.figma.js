@@ -9,6 +9,8 @@ const state = instance.getEnum('state', {
   default: 'default',
   disabled: 'disabled',
   error: 'error',
+  hover: 'hover',
+  focus: 'focus',
 })
 
 export default {

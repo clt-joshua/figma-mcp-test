@@ -7,14 +7,19 @@ import type {
   ServiceRow,
 } from '../../types/dashboard'
 import { Avatar } from '../ui/Avatar'
+import { Badge, type BadgeVariant } from '../ui/Badge'
 import { Button } from '../ui/Button'
-import { Input } from '../ui/Input'
+import { Input, type InputState } from '../ui/Input'
+import { PlusIcon, SearchIcon } from '../ui/IconPrimitives'
 import { Select } from '../ui/Select'
 import { Tabs } from '../ui/Tabs'
+import { ActionCenterPanel } from './ActionCenterPanel'
 import { Card } from './Card'
 import { DataTableCard } from './DataTableCard'
 import { MetricCard } from './MetricCard'
+import { OperationsQueuePanel } from './OperationsQueuePanel'
 import { RecentActivityPanel } from './RecentActivityPanel'
+import { WatchlistPanel } from './WatchlistPanel'
 
 const tableHeaders = ['서비스', '담당자', '상태', 'SLA', '최근 갱신']
 
@@ -56,6 +61,13 @@ export function DashboardPage() {
       matchesStatus(row, statusFilter) && matchesSearch(row, deferredSearch),
   )
 
+  const searchState: InputState =
+    deferredSearch && visibleRows.length === 0
+      ? 'error'
+      : searchQuery
+        ? 'focus'
+        : 'default'
+
   const visibleActivities = dashboardData.activityItems.filter((item) => {
     if (activeTab === 'overview') {
       return true
@@ -65,6 +77,48 @@ export function DashboardPage() {
   })
 
   const exportRows = visibleRows.length > 0 ? visibleRows : rowsByTab
+  const currentTabLabel =
+    dashboardData.filters.tabs.find((tab) => tab.value === activeTab)?.label ??
+    activeTab
+  const currentStatusLabel =
+    dashboardData.filters.statuses.find((status) => status.value === statusFilter)
+      ?.label ?? statusFilter
+  const activeFilterBadges: Array<{
+    id: string
+    label: string
+    variant: BadgeVariant
+  }> = [
+    { id: 'tab', label: `${currentTabLabel} 탭`, variant: 'outline' as const },
+    {
+      id: 'status',
+      label: currentStatusLabel,
+      variant:
+        statusFilter === 'error'
+          ? 'destructive'
+          : statusFilter === 'warning'
+            ? 'secondary'
+            : 'outline',
+    },
+    {
+      id: 'count',
+      label: `${visibleRows.length}개 서비스 표시`,
+      variant:
+        visibleRows.length === 0
+          ? 'outline'
+          : visibleRows.some((row) => row.status === 'error')
+            ? 'destructive'
+            : 'default',
+    },
+    ...(searchQuery
+      ? [
+          {
+            id: 'query',
+            label: `검색: ${searchQuery}`,
+            variant: 'secondary' as const,
+          },
+        ]
+      : []),
+  ]
 
   const handleExport = () => {
     const csv = [
@@ -89,6 +143,122 @@ export function DashboardPage() {
     URL.revokeObjectURL(url)
   }
 
+  const applyViewPreset = (options: {
+    nextQuery?: string
+    nextStatus?: DashboardFilterStatus
+    nextTab?: DashboardTab
+  }) => {
+    startTransition(() => {
+      if (options.nextTab) {
+        setActiveTab(options.nextTab)
+      }
+
+      if (options.nextStatus) {
+        setStatusFilter(options.nextStatus)
+      }
+
+      if (options.nextQuery !== undefined) {
+        setSearchQuery(options.nextQuery)
+      }
+    })
+  }
+
+  const resetView = () => {
+    startTransition(() => {
+      setActiveTab(dashboardData.filters.defaultTab)
+      setSearchQuery('')
+      setStatusFilter(dashboardData.filters.defaultStatus)
+    })
+  }
+
+  const handleHeaderAction = (actionId: string) => {
+    if (actionId === 'incident') {
+      applyViewPreset({
+        nextQuery: '알림 허브',
+        nextStatus: 'error',
+        nextTab: 'alerts',
+      })
+      return
+    }
+
+    if (actionId === 'approve') {
+      applyViewPreset({
+        nextQuery: '정산 API',
+        nextStatus: 'warning',
+        nextTab: 'overview',
+      })
+      return
+    }
+
+    if (actionId === 'share') {
+      applyViewPreset({
+        nextQuery: '',
+        nextStatus: 'all',
+        nextTab: 'activity',
+      })
+      return
+    }
+
+    resetView()
+  }
+
+  const handleQueueAction = (itemId: string) => {
+    if (itemId === 'deploy-approval') {
+      applyViewPreset({
+        nextQuery: '정산 API',
+        nextStatus: 'warning',
+        nextTab: 'overview',
+      })
+      return
+    }
+
+    if (itemId === 'portal-regression') {
+      applyViewPreset({
+        nextQuery: '운영 포털',
+        nextStatus: 'warning',
+        nextTab: 'activity',
+      })
+      return
+    }
+
+    applyViewPreset({
+      nextQuery: '알림 허브',
+      nextStatus: 'error',
+      nextTab: 'alerts',
+    })
+  }
+
+  const handleActionCenter = (actionId: string) => {
+    if (actionId === 'warning-sweep') {
+      applyViewPreset({
+        nextQuery: '',
+        nextStatus: 'warning',
+        nextTab: 'activity',
+      })
+      return
+    }
+
+    if (actionId === 'alert-mode') {
+      applyViewPreset({
+        nextQuery: '알림 허브',
+        nextStatus: 'error',
+        nextTab: 'alerts',
+      })
+      return
+    }
+
+    if (actionId === 'draft-response') {
+      applyViewPreset({
+        nextQuery: '정산 API',
+        nextStatus: 'all',
+        nextTab: 'overview',
+      })
+      return
+    }
+
+    resetView()
+  }
+
   return (
     <div className="dashboard-shell">
       <aside className="dashboard-sidebar">
@@ -107,23 +277,46 @@ export function DashboardPage() {
           </span>
           <nav className="dashboard-sidebar__nav">
             {dashboardData.navItems.map((item) => (
-              <Button
-                aria-current={item.active ? 'page' : undefined}
-                className="dashboard-sidebar__nav-button"
-                key={item.id}
-                variant="ghost"
-              >
-                {item.label}
-              </Button>
+              <div className="dashboard-sidebar__nav-item" key={item.id}>
+                <Button
+                  aria-current={item.active ? 'page' : undefined}
+                  className="dashboard-sidebar__nav-button"
+                  variant="ghost"
+                >
+                  {item.label}
+                </Button>
+                {item.count ? (
+                  <Badge className="dashboard-sidebar__nav-count" variant="outline">
+                    {item.count}
+                  </Badge>
+                ) : null}
+              </div>
             ))}
           </nav>
         </div>
 
         <section className="dashboard-sidebar__support-card">
-          <h3 className="type-label">{dashboardData.supportTitle}</h3>
+          <div className="dashboard-sidebar__support-top">
+            <Badge variant="outline">{dashboardData.supportBadgeLabel}</Badge>
+            <h3 className="type-label">{dashboardData.supportTitle}</h3>
+          </div>
           <p className="type-body-sm dashboard-sidebar__support-copy">
             {dashboardData.supportBody}
           </p>
+          <Button
+            icon={<PlusIcon />}
+            onClick={() =>
+              applyViewPreset({
+                nextQuery: '정산 API',
+                nextStatus: 'all',
+                nextTab: 'overview',
+              })
+            }
+            size="sm"
+            variant="secondary"
+          >
+            {dashboardData.supportCtaLabel}
+          </Button>
         </section>
       </aside>
 
@@ -134,11 +327,25 @@ export function DashboardPage() {
             <p className="type-body dashboard-header__subtitle">
               {dashboardData.screenSubtitle}
             </p>
+            <div className="dashboard-header__meta">
+              {dashboardData.metaPills.map((pill) => (
+                <Badge key={pill.id} variant={pill.variant}>
+                  {pill.label}
+                </Badge>
+              ))}
+            </div>
           </div>
           <div className="dashboard-header__actions">
             {dashboardData.headerActions.map((action) => (
-              <Button key={action.id} variant={action.variant}>
-                {action.label}
+              <Button
+                aria-label={action.ariaLabel}
+                icon={action.icon === 'plus' ? <PlusIcon /> : undefined}
+                key={action.id}
+                onClick={() => handleHeaderAction(action.id)}
+                size={action.size}
+                variant={action.variant}
+              >
+                {action.size === 'icon' ? null : action.label}
               </Button>
             ))}
             <Avatar initials={dashboardData.userInitials} />
@@ -161,12 +368,18 @@ export function DashboardPage() {
               })
             }}
           />
-          <Input
-            className="dashboard-filters__search"
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder={dashboardData.filters.searchPlaceholder}
-            value={searchQuery}
-          />
+          <div className="dashboard-filters__search-shell">
+            <span aria-hidden="true" className="dashboard-filters__search-icon">
+              <SearchIcon />
+            </span>
+            <Input
+              className="dashboard-filters__search"
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder={dashboardData.filters.searchPlaceholder}
+              state={searchState}
+              value={searchQuery}
+            />
+          </div>
           <Select
             className="dashboard-filters__select"
             onChange={(nextStatus) => {
@@ -177,27 +390,45 @@ export function DashboardPage() {
             options={dashboardData.filters.statuses}
             value={statusFilter}
           />
-          <Button
-            onClick={() => {
-              startTransition(() => {
-                setActiveTab(dashboardData.filters.defaultTab)
-                setSearchQuery('')
-                setStatusFilter(dashboardData.filters.defaultStatus)
-              })
-            }}
-            variant="outline"
-          >
-            새로고침
+          <Button onClick={resetView} variant="outline">
+            필터 초기화
           </Button>
         </section>
 
-        <section className="dashboard-memo-row">
+        <section className="dashboard-filter-summary" aria-label="현재 필터">
+          {activeFilterBadges.map((badge) => (
+            <Badge key={badge.id} variant={badge.variant}>
+              {badge.label}
+            </Badge>
+          ))}
+        </section>
+
+        <section className="dashboard-ops-row">
           <Card
             body={dashboardData.memoCard.body}
             description={dashboardData.memoCard.description}
             title={dashboardData.memoCard.title}
           />
-          <div aria-hidden="true" className="dashboard-memo-row__spacer" />
+          <OperationsQueuePanel
+            ctaLabel={dashboardData.queuePanelCtaLabel}
+            hint={dashboardData.queuePanelHint}
+            items={dashboardData.queueItems}
+            onCtaClick={() =>
+              applyViewPreset({
+                nextQuery: '',
+                nextStatus: 'all',
+                nextTab: 'activity',
+              })
+            }
+            onItemAction={handleQueueAction}
+            title={dashboardData.queuePanelTitle}
+          />
+          <ActionCenterPanel
+            description={dashboardData.actionCenterDescription}
+            items={dashboardData.actionCenterItems}
+            onAction={handleActionCenter}
+            title={dashboardData.actionCenterTitle}
+          />
         </section>
 
         <section className="dashboard-data-row">
@@ -212,7 +443,30 @@ export function DashboardPage() {
             ctaLabel={dashboardData.recentActivityCtaLabel}
             hint={dashboardData.recentActivityHint}
             items={visibleActivities}
+            onCtaClick={() =>
+              applyViewPreset({
+                nextQuery: '',
+                nextStatus: 'all',
+                nextTab: 'activity',
+              })
+            }
             title={dashboardData.recentActivityTitle}
+          />
+        </section>
+
+        <section className="dashboard-watchlist-row">
+          <WatchlistPanel
+            ctaLabel={dashboardData.watchlistCtaLabel}
+            description={dashboardData.watchlistDescription}
+            items={dashboardData.watchlistItems}
+            onCtaClick={() =>
+              applyViewPreset({
+                nextQuery: '',
+                nextStatus: 'error',
+                nextTab: 'alerts',
+              })
+            }
+            title={dashboardData.watchlistTitle}
           />
         </section>
       </main>

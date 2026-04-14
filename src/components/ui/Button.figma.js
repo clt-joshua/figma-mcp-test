@@ -19,9 +19,16 @@ const size = instance.getEnum('size', {
   icon: 'icon',
 })
 const hasIcon = instance.getBoolean('Has icon')
+const showIcon = hasIcon || size === 'icon'
+const iconProp = showIcon ? figma.tsx`icon={<PlusIcon />}` : ''
+const iconLabelProp = size === 'icon' ? `aria-label="${label}"` : ''
+const children = size === 'icon' ? '' : label
 
 export default {
-  example: figma.tsx`<Button variant="${variant}" size="${size}" ${hasIcon ? figma.tsx`icon={<span aria-hidden="true">•</span>}` : ''}>${label}</Button>`,
-  imports: ['import { Button } from "./Button"'],
+  example: figma.tsx`<Button variant="${variant}" size="${size}" ${iconLabelProp} ${iconProp}>${children}</Button>`,
+  imports: [
+    'import { Button } from "./Button"',
+    'import { PlusIcon } from "./IconPrimitives"',
+  ],
   id: 'button',
 }

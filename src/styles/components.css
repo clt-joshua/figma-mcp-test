@@ -126,7 +126,6 @@
 .ui-button__icon svg {
   width: 100%;
   height: 100%;
-  fill: currentColor;
 }
 
 .ui-button__label {
@@ -162,6 +161,15 @@
   border-color: var(--destructive);
 }
 
+.ui-input[data-state='hover'] {
+  border-color: var(--ring);
+}
+
+.ui-input[data-state='focus'] {
+  border-color: var(--foreground);
+  box-shadow: 0 0 0 3px rgba(161, 161, 170, 0.32);
+}
+
 .ui-select {
   position: relative;
   width: 100%;
@@ -179,6 +187,27 @@
   border: 1px solid var(--input);
   border-radius: var(--radius-md);
   cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.ui-select[data-state='hover'] .ui-select__trigger {
+  border-color: var(--ring);
+}
+
+.ui-select[data-state='open'] .ui-select__trigger {
+  border-color: var(--foreground);
+  box-shadow: 0 0 0 3px rgba(161, 161, 170, 0.32);
+}
+
+.ui-select[data-state='disabled'] .ui-select__trigger,
+.ui-select__trigger:disabled {
+  color: var(--muted-foreground);
+  background: var(--muted);
+  cursor: not-allowed;
 }
 
 .ui-select__value {
@@ -188,12 +217,23 @@
 }
 
 .ui-select__chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   color: var(--muted-foreground);
   transition: transform var(--transition-fast);
 }
 
-.ui-select[data-state='open'] .ui-select__chevron {
-  transform: rotate(180deg);
+.ui-select__chevron svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ui-select[data-state='disabled'] .ui-select__chevron,
+.ui-select__trigger:disabled .ui-select__chevron {
+  opacity: 0.5;
 }
 
 .ui-select__menu {
